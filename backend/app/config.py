@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # External APIs
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-flash-latest"
+    gemini_model: str = "gemini-3.5-flash-lite"
     openweather_api_key: str = ""
     agmarknet_api_key: str = ""
 

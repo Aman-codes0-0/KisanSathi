@@ -1,9 +1,9 @@
-import asyncio
 import os
 import logging
 import glob
 from typing import Any
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -138,10 +138,6 @@ async def ask_question(
         return {"answer": fallback, "language": "hindi", "source": "fallback"}
 
     try:
-        import google.generativeai as genai
-
-        genai.configure(api_key=settings.gemini_api_key, transport="rest")
-
         lang_instruction = (
             "हिंदी में उत्तर दें।" if language in ("hindi", "hi") else "Please answer in English."
         )
@@ -164,44 +160,47 @@ async def ask_question(
         user_message = f"किसान का प्रश्न: {question}"
 
         candidate_models = []
-        for m in (settings.gemini_model, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"):
+        for m in (settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-latest"):
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
-        def _call_model(model_name: str):
-            model = genai.GenerativeModel(model_name)
-            return model.generate_content(
-                [system_prompt, user_message],
-                generation_config=genai.GenerationConfig(
-                    temperature=0.3,
-                    max_output_tokens=512,
-                ),
-                safety_settings=[
-                    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                ],
-                request_options={"timeout": 12},
-            )
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_message}]}],
+            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 512},
+            "safetySettings": [
+                {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+            ],
+        }
 
-        response = None
-        last_error: Exception | None = None
-        for model_name in candidate_models:
-            try:
-                response = await asyncio.to_thread(_call_model, model_name)
-                break
-            except Exception as model_err:
-                last_error = model_err
-                err_msg = str(model_err).lower()
-                logger.warning(f"Gemini model '{model_name}' failed: {model_err}")
-                if "404" not in err_msg and "not found" not in err_msg:
+        answer_text = ""
+        last_error: str | None = None
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            for model_name in candidate_models:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+                resp = await client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    parts = (
+                        data.get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [])
+                    )
+                    answer_text = "".join(p.get("text", "") for p in parts).strip()
                     break
 
-        if response is None:
-            raise last_error or RuntimeError("All Gemini models failed")
+                last_error = f"HTTP {resp.status_code}: {resp.text[:300]}"
+                logger.warning(f"Gemini model '{model_name}' failed: {last_error}")
+                if resp.status_code not in (404, 429, 500, 503):
+                    break
 
-        answer = response.text.strip() if response.text else _FALLBACK_RESPONSES_HI[1]
+        if not answer_text and last_error:
+            raise RuntimeError(last_error)
+
+        answer = answer_text or _FALLBACK_RESPONSES_HI[1]
         return {"answer": answer, "language": language, "source": "gemini"}
 
     except Exception as e:

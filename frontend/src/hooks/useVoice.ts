@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
 
 export type VoiceState = 'idle' | 'listening' | 'processing' | 'speaking';
 
@@ -12,6 +13,11 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
   const [transcript, setTranscript] = useState<string>('');
   const [isSupported, setIsSupported] = useState<boolean>(true);
   const recognitionRef = useRef<any>(null);
+  const onTranscriptRef = useRef<((text: string) => void) | undefined>(onTranscript);
+
+  useEffect(() => {
+    onTranscriptRef.current = onTranscript;
+  }, [onTranscript]);
 
   useEffect(() => {
     const SpeechRecognition =
@@ -32,16 +38,28 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
     };
 
     recognition.onresult = (event: any) => {
-      const text = event.results[0][0].transcript;
+      const text = event.results?.[0]?.[0]?.transcript?.trim() || '';
+      if (!text) {
+        setVoiceState('idle');
+        return;
+      }
       setTranscript(text);
       setVoiceState('processing');
-      if (onTranscript) {
-        onTranscript(text);
+      if (onTranscriptRef.current) {
+        onTranscriptRef.current(text);
       }
-      setTimeout(() => setVoiceState('idle'), 1000);
+      setTimeout(() => setVoiceState('idle'), 800);
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event: any) => {
+      const err = event?.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        toast.error('माइक की अनुमति दें (Microphone permission denied)।');
+      } else if (err === 'no-speech') {
+        toast.error('आवाज़ सुनाई नहीं दी, कृपया दोबारा बोलें।');
+      } else if (err !== 'aborted') {
+        toast.error('वॉयस इनपुट में समस्या आई। कृपया लिखकर पूछें।');
+      }
       setVoiceState('idle');
     };
 
@@ -56,10 +74,14 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
         recognitionRef.current.abort();
       }
     };
-  }, [language, onTranscript]);
+  }, [language]);
 
   const startListening = useCallback(() => {
-    if (recognitionRef.current && voiceState === 'idle') {
+    if (!isSupported || !recognitionRef.current) {
+      toast.error('इस ब्राउज़र में वॉयस सर्च उपलब्ध नहीं है। Chrome उपयोग करें।');
+      return;
+    }
+    if (voiceState === 'idle') {
       try {
         setTranscript('');
         recognitionRef.current.start();
@@ -67,7 +89,7 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
         setVoiceState('idle');
       }
     }
-  }, [voiceState]);
+  }, [isSupported, voiceState]);
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current && voiceState === 'listening') {
@@ -110,4 +132,3 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
     stopSpeaking,
   };
 }
-

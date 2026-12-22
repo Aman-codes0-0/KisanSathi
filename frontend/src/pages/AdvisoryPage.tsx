@@ -12,18 +12,20 @@ export const AdvisoryPage: React.FC = () => {
   const { messages, topics, isLoading, sendMessage } = useAdvisory();
   const [inputText, setInputText] = useState('');
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const handledInitialQueryRef = useRef<string | null>(null);
 
   const { voiceState, startListening, stopListening, speakText } = useVoice({
     onTranscript: (text) => {
-      setInputText(text);
       sendMessage(text);
+      setInputText('');
     },
   });
 
   // Handle incoming initialQuery from VoiceFAB on home page
   useEffect(() => {
-    const state = location.state as { initialQuery?: string };
-    if (state?.initialQuery) {
+    const state = location.state as { initialQuery?: string } | null;
+    if (state?.initialQuery && handledInitialQueryRef.current !== state.initialQuery) {
+      handledInitialQueryRef.current = state.initialQuery;
       sendMessage(state.initialQuery);
     }
   }, [location.state, sendMessage]);
