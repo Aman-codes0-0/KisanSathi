@@ -11,11 +11,18 @@ def generate_otp() -> str:
 
 
 async def send_otp(mobile: str) -> str:
-    otp = generate_otp()
+    has_twilio = bool(
+        settings.twilio_account_sid
+        and settings.twilio_auth_token
+        and settings.twilio_phone_number
+        and settings.environment == "production"
+    )
+    # Match the demo UI prompt "(टेस्ट OTP: 123456)" when SMS gateway is not configured
+    otp = generate_otp() if has_twilio else "123456"
     key = f"otp:{mobile}"
     await cache_set(key, otp, ttl=300)  # 5 minutes
 
-    if settings.twilio_account_sid and settings.twilio_auth_token and settings.environment == "production":
+    if has_twilio:
         try:
             from twilio.rest import Client
             client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
@@ -28,8 +35,7 @@ async def send_otp(mobile: str) -> str:
         except Exception as e:
             logger.error(f"Twilio SMS failed: {e}")
     else:
-        # Development: log OTP
-        logger.info(f"[DEV MODE] OTP for {mobile}: {otp}")
+        logger.info(f"[DEMO/DEV MODE] OTP for {mobile}: {otp}")
 
     return otp
 

@@ -140,7 +140,6 @@ async def ask_question(
         import google.generativeai as genai
 
         genai.configure(api_key=settings.gemini_api_key)
-        model = genai.GenerativeModel("gemini-1.5-flash")
 
         lang_instruction = (
             "हिंदी में उत्तर दें।" if language in ("hindi", "hi") else "Please answer in English."
@@ -163,19 +162,36 @@ async def ask_question(
 
         user_message = f"किसान का प्रश्न: {question}"
 
-        response = model.generate_content(
-            [system_prompt, user_message],
-            generation_config=genai.GenerationConfig(
-                temperature=0.3,
-                max_output_tokens=512,
-            ),
-            safety_settings=[
-                {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-            ],
-        )
+        candidate_models = []
+        for m in (settings.gemini_model, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"):
+            if m and m not in candidate_models:
+                candidate_models.append(m)
+
+        response = None
+        last_error: Exception | None = None
+        for model_name in candidate_models:
+            try:
+                model = genai.GenerativeModel(model_name)
+                response = model.generate_content(
+                    [system_prompt, user_message],
+                    generation_config=genai.GenerationConfig(
+                        temperature=0.3,
+                        max_output_tokens=512,
+                    ),
+                    safety_settings=[
+                        {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                        {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                        {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                    ],
+                )
+                break
+            except Exception as model_err:
+                last_error = model_err
+                logger.warning(f"Gemini model '{model_name}' failed: {model_err}")
+
+        if response is None:
+            raise last_error or RuntimeError("All Gemini models failed")
 
         answer = response.text.strip() if response.text else _FALLBACK_RESPONSES_HI[1]
         return {"answer": answer, "language": language, "source": "gemini"}

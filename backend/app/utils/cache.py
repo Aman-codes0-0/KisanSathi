@@ -17,6 +17,10 @@ _mem_cache: dict[str, tuple[str, float]] = {}
 
 async def get_redis() -> aioredis.Redis | None:
     global _redis_client, _redis_available, _last_redis_check
+    redis_url = (settings.redis_url or "").strip()
+    if not redis_url or (settings.environment == "production" and "localhost" in redis_url):
+        return None
+
     now = time.time()
 
     # If Redis previously failed, avoid retrying for 30 seconds
@@ -26,7 +30,7 @@ async def get_redis() -> aioredis.Redis | None:
     if _redis_client is None:
         try:
             _redis_client = aioredis.from_url(
-                settings.redis_url,
+                redis_url,
                 encoding="utf-8",
                 decode_responses=True,
                 socket_connect_timeout=2.0,
