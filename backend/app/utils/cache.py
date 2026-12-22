@@ -29,8 +29,8 @@ async def get_redis() -> aioredis.Redis | None:
                 settings.redis_url,
                 encoding="utf-8",
                 decode_responses=True,
-                socket_connect_timeout=0.2,
-                socket_timeout=0.2,
+                socket_connect_timeout=2.0,
+                socket_timeout=2.0,
             )
         except Exception as e:
             _redis_available = False

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import create_tables
+from app.services.seed_service import seed_if_empty
 from app.utils.cache import close_redis
 from app.routers import auth, prices, alerts, weather, advisory, admin
 
@@ -19,9 +20,10 @@ logger = logging.getLogger("kisansathi")
 async def lifespan(app: FastAPI):
     """Application startup and shutdown events."""
     logger.info("🌾 Starting KisanSaathi Backend Service...")
-    # 1. Initialize DB tables
+    # 1. Initialize DB tables and seed initial data if empty
     try:
         await create_tables()
+        await seed_if_empty()
         logger.info("✅ Database tables checked/created.")
     except Exception as e:
         logger.warning(f"Database initialization deferred (DB not running yet): {e}")
@@ -60,9 +62,15 @@ app = FastAPI(
 )
 
 # CORS configuration
+_cors_origins = (
+    ["*"]
+    if settings.environment == "development" or settings.allowed_origins.strip() == "*"
+    else settings.origins_list
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins in development
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
