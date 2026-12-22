@@ -8,6 +8,38 @@ interface UseVoiceOptions {
   onTranscript?: (text: string) => void;
 }
 
+/**
+ * Strip markdown symbols (asterisks, hashes, backticks), emojis, and symbols
+ * so SpeechSynthesis does not read "tarankan" or symbol names aloud.
+ */
+function sanitizeForSpeech(raw: string): string {
+  return raw
+    .replace(/[*_`~#>]+/g, ' ')
+    .replace(/₹\s*(\d+)/g, '$1 रुपये ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, ' ')
+    .replace(/\n+/g, '। ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Pick the most natural Hindi/Indian voice available in the browser.
+ * Prefers Edge Neural/Natural voices or Google Hindi over robotic SAPI voices.
+ */
+function pickBestHindiVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  const langPrefix = lang.toLowerCase().split('-')[0];
+  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
+  const pool = matching.length ? matching : voices.filter((v) => v.lang.toLowerCase().includes('in'));
+
+  const preferredKeywords = ['natural', 'swara', 'madhur', 'google हिन्दी', 'google hindi', 'online', 'neural'];
+  for (const kw of preferredKeywords) {
+    const found = pool.find((v) => v.name.toLowerCase().includes(kw));
+    if (found) return found;
+  }
+  return pool[0] || null;
+}
+
 export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions = {}) {
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [transcript, setTranscript] = useState<string>('');
@@ -18,6 +50,13 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
   }, [onTranscript]);
+
+  // Preload browser speech voices (Chrome/Edge populate getVoices asynchronously)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+    }
+  }, []);
 
   useEffect(() => {
     const SpeechRecognition =
@@ -100,11 +139,20 @@ export function useVoice({ language = 'hi-IN', onTranscript }: UseVoiceOptions =
   const speakText = useCallback(
     (text: string) => {
       if (!window.speechSynthesis || !text) return;
+      const cleanText = sanitizeForSpeech(text);
+      if (!cleanText) return;
+
       window.speechSynthesis.cancel();
 
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      const voices = window.speechSynthesis.getVoices();
+      const bestVoice = pickBestHindiVoice(voices, language);
+      if (bestVoice) {
+        utterance.voice = bestVoice;
+      }
       utterance.lang = language;
-      utterance.rate = 0.95; // Slightly slower for clarity in rural Hindi
+      utterance.rate = 0.98;
+      utterance.pitch = 1.02;
 
       utterance.onstart = () => setVoiceState('speaking');
       utterance.onend = () => setVoiceState('idle');
