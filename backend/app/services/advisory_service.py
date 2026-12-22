@@ -1,3 +1,4 @@
+import asyncio
 import os
 import logging
 import glob
@@ -209,7 +210,13 @@ async def ask_question(
         user_message = f"किसान का प्रश्न: {question}"
 
         candidate_models = []
-        for m in (settings.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-latest"):
+        for m in (
+            settings.gemini_model,
+            "gemini-3.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3.5-flash",
+            "gemini-flash-latest",
+        ):
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
@@ -225,12 +232,17 @@ async def ask_question(
             ],
         }
 
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": settings.gemini_api_key,
+        }
+
         answer_text = ""
         last_error: str | None = None
         async with httpx.AsyncClient(timeout=12.0) as client:
-            for model_name in candidate_models:
+            for idx, model_name in enumerate(candidate_models):
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-                resp = await client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+                resp = await client.post(url, headers=headers, json=payload)
                 if resp.status_code == 200:
                     data = resp.json()
                     parts = (
@@ -245,6 +257,8 @@ async def ask_question(
                 logger.warning(f"Gemini model '{model_name}' failed: {last_error}")
                 if resp.status_code not in (404, 429, 500, 503):
                     break
+                if idx < len(candidate_models) - 1:
+                    await asyncio.sleep(0.6)
 
         if not answer_text and last_error:
             raise RuntimeError(last_error)
