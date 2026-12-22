@@ -14,10 +14,13 @@ export const AdvisoryPage: React.FC = () => {
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const handledInitialQueryRef = useRef<string | null>(null);
 
-  const { voiceState, startListening, stopListening, speakText } = useVoice({
-    onTranscript: (text) => {
-      sendMessage(text);
+  const { voiceState, startListening, stopListening, speakText, stopSpeaking } = useVoice({
+    onTranscript: async (text) => {
       setInputText('');
+      const answer = await sendMessage(text);
+      if (answer) {
+        speakText(answer);
+      }
     },
   });
 
@@ -26,9 +29,13 @@ export const AdvisoryPage: React.FC = () => {
     const state = location.state as { initialQuery?: string } | null;
     if (state?.initialQuery && handledInitialQueryRef.current !== state.initialQuery) {
       handledInitialQueryRef.current = state.initialQuery;
-      sendMessage(state.initialQuery);
+      sendMessage(state.initialQuery).then((answer) => {
+        if (answer) {
+          speakText(answer);
+        }
+      });
     }
-  }, [location.state, sendMessage]);
+  }, [location.state, sendMessage, speakText]);
 
   // Auto scroll to bottom
   useEffect(() => {
@@ -47,7 +54,9 @@ export const AdvisoryPage: React.FC = () => {
   };
 
   const handleVoiceToggle = () => {
-    if (voiceState === 'idle') {
+    if (voiceState === 'speaking') {
+      stopSpeaking();
+    } else if (voiceState === 'idle') {
       startListening();
     } else {
       stopListening();
@@ -111,11 +120,13 @@ export const AdvisoryPage: React.FC = () => {
             className={`p-3 rounded-2xl transition-all shadow-sm ${
               voiceState === 'listening'
                 ? 'bg-red-500 text-white animate-pulse'
+                : voiceState === 'speaking'
+                ? 'bg-amber-500 text-white'
                 : 'bg-kisan-green text-white hover:bg-kisan-green-dark'
             }`}
             aria-label="Mic"
           >
-            {voiceState === 'listening' ? (
+            {voiceState === 'listening' || voiceState === 'speaking' ? (
               <HiStop className="w-5 h-5" />
             ) : (
               <HiMicrophone className="w-5 h-5" />

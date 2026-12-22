@@ -4,9 +4,13 @@ import glob
 from typing import Any
 
 import httpx
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.crop import Crop
+from app.models.mandi import Mandi
+from app.models.price import MandiPrice
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +111,48 @@ def _build_context(user_crops: list[str]) -> str:
     return "\n\n---\n\n".join(context_parts[:3])  # Cap to 3 articles to stay within token limits
 
 
+async def _build_mandi_price_context(db: AsyncSession | None) -> str:
+    """Fetch latest mandi prices from DB so AI advisory can answer mandi rate queries."""
+    if db is None:
+        return ""
+    try:
+        latest_date = (await db.execute(select(func.max(MandiPrice.date)))).scalar_one_or_none()
+        if not latest_date:
+            return ""
+
+        stmt = (
+            select(
+                Crop.name_hi,
+                Crop.name_en,
+                Mandi.name,
+                Mandi.district,
+                MandiPrice.min_price,
+                MandiPrice.max_price,
+                MandiPrice.modal_price,
+                MandiPrice.unit,
+            )
+            .join(Crop, MandiPrice.crop_id == Crop.id)
+            .join(Mandi, MandiPrice.mandi_id == Mandi.id)
+            .where(MandiPrice.date == latest_date)
+            .order_by(Crop.id, Mandi.id)
+            .limit(40)
+        )
+        rows = (await db.execute(stmt)).all()
+        if not rows:
+            return ""
+
+        lines = [f"ताज़ा मंडी भाव (दिनांक: {latest_date.isoformat()}):"]
+        for crop_hi, crop_en, mandi_name, district, min_p, max_p, modal_p, unit in rows:
+            lines.append(
+                f"- {crop_hi} ({crop_en}) | {mandi_name} ({district}): "
+                f"मॉडल ₹{int(modal_p)}, न्यूनतम ₹{int(min_p)}, अधिकतम ₹{int(max_p)} प्रति {unit or 'क्विंटल'}"
+            )
+        return "\n".join(lines)
+    except Exception as e:
+        logger.warning(f"Failed to load mandi price context: {e}")
+        return ""
+
+
 async def ask_question(
     question: str,
     language: str,
@@ -125,8 +171,9 @@ async def ask_question(
             "source": "safety_filter",
         }
 
-    # Build RAG context
+    # Build RAG context + live mandi prices from DB
     context = _build_context(user_crops)
+    mandi_context = await _build_mandi_price_context(db)
 
     if not settings.gemini_api_key:
         logger.warning("GEMINI_API_KEY not set — returning fallback response")
@@ -149,9 +196,12 @@ async def ask_question(
 1. {lang_instruction}
 2. सरल और स्पष्ट भाषा का उपयोग करो जो गाँव का किसान समझ सके।
 3. कीटनाशक या रसायन की मात्रा/dose मत बताओ — विशेषज्ञ से मिलने की सलाह दो।
-4. केवल नीचे दिए ज्ञान-आधार (Knowledge Base) का उपयोग करो। अनुमान मत लगाओ।
-5. अगर जवाब नहीं पता तो ईमानदारी से कहो।
+4. नीचे दिए ज्ञान-आधार (Knowledge Base) और मंडी भाव डेटा (Live Mandi Prices) का उपयोग करके सटीक उत्तर दो। अगर किसान मंडी भाव पूछे और वह डेटा में है, तो स्पष्ट ₹ प्रति क्विंटल में बताओ।
+5. अगर किसी फसल या जिले का डेटा नीचे उपलब्ध नहीं है, तो ईमानदारी से बताओ कि डेटाबेस में अभी किस जिले/फसल के भाव उपलब्ध हैं।
 6. उत्तर 200 शब्दों से अधिक न हो।
+
+मंडी भाव डेटा (Live Mandi Prices):
+{mandi_context or "अभी मंडी भाव डेटा उपलब्ध नहीं है।"}
 
 ज्ञान-आधार (Knowledge Base):
 {context}

@@ -29,8 +29,8 @@ export function useAdvisory() {
   }, []);
 
   const sendMessage = useCallback(
-    async (questionText: string) => {
-      if (!questionText.trim()) return;
+    async (questionText: string): Promise<string | null> => {
+      if (!questionText.trim()) return null;
 
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
@@ -44,13 +44,15 @@ export function useAdvisory() {
 
       try {
         const resp = await askAdvisory(questionText, language);
+        const answerText = resp.answer || 'माफ़ करें, उत्तर प्राप्त नहीं हो सका।';
         const aiMsg: ChatMessage = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: resp.answer || 'माफ़ करें, उत्तर प्राप्त नहीं हो सका।',
+          text: answerText,
           time: new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' }),
         };
         setMessages((prev) => [...prev, aiMsg]);
+        return answerText;
       } catch (err: any) {
         const errMsg: ChatMessage = {
           id: `err-${Date.now()}`,
@@ -59,6 +61,7 @@ export function useAdvisory() {
           time: new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' }),
         };
         setMessages((prev) => [...prev, errMsg]);
+        return null;
       } finally {
         setIsLoading(false);
       }
