@@ -143,9 +143,11 @@ async def _build_mandi_price_context(db: AsyncSession | None) -> str:
 
         lines = [f"ताज़ा मंडी भाव (दिनांक: {latest_date.isoformat()}):"]
         for crop_hi, crop_en, mandi_name, district, min_p, max_p, modal_p, unit in rows:
+            low_p = int(min_p if min_p is not None else modal_p)
+            high_p = int(max_p if max_p is not None else modal_p)
             lines.append(
                 f"- {crop_hi} ({crop_en}) | {mandi_name} ({district}): "
-                f"मॉडल ₹{int(modal_p)}, न्यूनतम ₹{int(min_p)}, अधिकतम ₹{int(max_p)} प्रति {unit or 'क्विंटल'}"
+                f"मॉडल ₹{int(modal_p)}, न्यूनतम ₹{low_p}, अधिकतम ₹{high_p} प्रति {unit or 'क्विंटल'}"
             )
         return "\n".join(lines)
     except Exception as e:
@@ -163,13 +165,7 @@ async def ask_question(
     Answer a farming question using Gemini with RAG from the knowledge base.
     Returns {answer: str, language: str, source: str}
     """
-    # Safety check first
-    if _is_chemical_question(question):
-        return {
-            "answer": _EXPERT_REFERRAL_HI,
-            "language": "hindi",
-            "source": "safety_filter",
-        }
+    is_chem = _is_chemical_question(question)
 
     # Build RAG context + live mandi prices from DB
     context = _build_context(user_crops)
@@ -195,10 +191,11 @@ async def ask_question(
 नियम:
 1. {lang_instruction}
 2. सरल और स्पष्ट भाषा का उपयोग करो जो गाँव का किसान समझ सके।
-3. कीटनाशक या रसायन की मात्रा/dose मत बताओ — विशेषज्ञ से मिलने की सलाह दो।
-4. नीचे दिए ज्ञान-आधार (Knowledge Base) और मंडी भाव डेटा (Live Mandi Prices) का उपयोग करके सटीक उत्तर दो। अगर किसान मंडी भाव पूछे और वह डेटा में है, तो स्पष्ट ₹ प्रति क्विंटल में बताओ।
-5. अगर किसी फसल या जिले का डेटा नीचे उपलब्ध नहीं है, तो ईमानदारी से बताओ कि डेटाबेस में अभी किस जिले/फसल के भाव उपलब्ध हैं।
-6. उत्तर 200 शब्दों से अधिक न हो।
+3. अगर किसान क्षेत्रफल (बीघा, एकड़, हेक्टेयर) के हिसाब से बीज की मात्रा, खाद (यूरिया/DAP/NPK), या बुवाई की दूरी पूछे, तो हेक्टेयर, एकड़ और यूपी के बीघा (1 हेक्टेयर ≈ 2.47 एकड़ ≈ 4 पक्का बीघा) के हिसाब से साफ गणना करके बताओ।
+4. अगर किसान फसल रोग, कीट या दवा/स्प्रे की मात्रा पूछे, तो मानक कृषि (ICAR/KVK) अनुशंसित दवा का नाम, पानी में घोल की मात्रा (प्रति लीटर / प्रति एकड़ या बीघा) और छिड़काव का तरीका बताओ।
+5. अगर किसान मंडी भाव पूछे, तो नीचे दिए 'Live Mandi Prices' डेटा से सटीक ₹ प्रति क्विंटल भाव बताओ (अगर कोई फसल/जिला सूची में नहीं है तो बताओ कि डेटाबेस में कौन-सी फसलें उपलब्ध हैं)।
+6. नीचे दिए ज्ञान-आधार (Knowledge Base) को प्राथमिकता दो, और अन्य फसलों या विषयों के लिए अपने विश्वसनीय भारतीय कृषि ज्ञान का उपयोग करो।
+7. उत्तर स्पष्ट, बिंदुवार (bullet points) और 250 शब्दों के अंदर रखो।
 
 मंडी भाव डेटा (Live Mandi Prices):
 {mandi_context or "अभी मंडी भाव डेटा उपलब्ध नहीं है।"}
@@ -217,7 +214,7 @@ async def ask_question(
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_message}]}],
-            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 512},
+            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 700},
             "safetySettings": [
                 {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
                 {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
@@ -251,6 +248,8 @@ async def ask_question(
             raise RuntimeError(last_error)
 
         answer = answer_text or _FALLBACK_RESPONSES_HI[1]
+        if is_chem and answer_text:
+            answer += "\n\n⚠️ सावधानी: दवा/रसायन के छिड़काव से पहले पैकेट पर लिखी विधि अवश्य पढ़ें और जरूरत पड़ने पर नजदीकी कृषि विज्ञान केंद्र (KVK) से सलाह लें।"
         return {"answer": answer, "language": language, "source": "gemini"}
 
     except Exception as e:
