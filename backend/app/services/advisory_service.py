@@ -1,3 +1,4 @@
+import asyncio
 import os
 import logging
 import glob
@@ -139,7 +140,7 @@ async def ask_question(
     try:
         import google.generativeai as genai
 
-        genai.configure(api_key=settings.gemini_api_key)
+        genai.configure(api_key=settings.gemini_api_key, transport="rest")
 
         lang_instruction = (
             "हिंदी में उत्तर दें।" if language in ("hindi", "hi") else "Please answer in English."
@@ -167,28 +168,35 @@ async def ask_question(
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
+        def _call_model(model_name: str):
+            model = genai.GenerativeModel(model_name)
+            return model.generate_content(
+                [system_prompt, user_message],
+                generation_config=genai.GenerationConfig(
+                    temperature=0.3,
+                    max_output_tokens=512,
+                ),
+                safety_settings=[
+                    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+                ],
+                request_options={"timeout": 12},
+            )
+
         response = None
         last_error: Exception | None = None
         for model_name in candidate_models:
             try:
-                model = genai.GenerativeModel(model_name)
-                response = model.generate_content(
-                    [system_prompt, user_message],
-                    generation_config=genai.GenerationConfig(
-                        temperature=0.3,
-                        max_output_tokens=512,
-                    ),
-                    safety_settings=[
-                        {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                        {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                        {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                        {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                    ],
-                )
+                response = await asyncio.to_thread(_call_model, model_name)
                 break
             except Exception as model_err:
                 last_error = model_err
+                err_msg = str(model_err).lower()
                 logger.warning(f"Gemini model '{model_name}' failed: {model_err}")
+                if "404" not in err_msg and "not found" not in err_msg:
+                    break
 
         if response is None:
             raise last_error or RuntimeError("All Gemini models failed")
