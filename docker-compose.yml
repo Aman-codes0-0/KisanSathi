@@ -1,0 +1,79 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: kisansathi_db
+    environment:
+      POSTGRES_USER: kisanuser
+      POSTGRES_PASSWORD: kisanpass
+      POSTGRES_DB: kisansathi
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kisanuser -d kisansathi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: kisansathi_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kisansathi_backend
+    env_file: ./backend/.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - ./knowledge_base:/app/knowledge_base
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kisanuser:kisanpass@db:5432/kisansathi
+      REDIS_URL: redis://redis:6379/0
+    restart: unless-stopped
+
+  frontend:
+    image: node:20-alpine
+    container_name: kisansathi_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install && npm run dev -- --host"
+    depends_on:
+      - backend
+
+  admin:
+    image: node:20-alpine
+    container_name: kisansathi_admin
+    working_dir: /app
+    volumes:
+      - ./admin:/app
+    ports:
+      - "3001:3001"
+    command: sh -c "npm install && npm run dev -- --host --port 3001"
+
+volumes:
+  postgres_data:
+  redis_data:

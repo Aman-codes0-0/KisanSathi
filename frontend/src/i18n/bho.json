@@ -1,0 +1,137 @@
+{
+  "nav": {
+    "home": "घर",
+    "prices": "भाव",
+    "weather": "मौसम",
+    "advisory": "सलाह",
+    "alerts": "अलर्ट",
+    "profile": "प्रोफाइल"
+  },
+  "auth": {
+    "loginTitle": "किसान साथी में लॉगिन करीं",
+    "mobileLabel": "मोबाइल नंबर",
+    "otpLabel": "OTP दर्ज करीं",
+    "sendOtp": "OTP भेजीं",
+    "verifyOtp": "OTP जाँचीं",
+    "whatsappOtp": "WhatsApp पर OTP पाईं",
+    "mobileHint": "10 अंक के मोबाइल नंबर दर्ज करीं",
+    "otpSent": "OTP आपके नंबर पर भेज दिहल गइल बा",
+    "resendOtp": "OTP दोबारा भेजीं",
+    "changeMobile": "नंबर बदलीं"
+  },
+  "home": {
+    "greeting": "परनाम",
+    "todayPrice": "आजु के भाव",
+    "myCrops": "हमार फसल",
+    "weatherQuick": "मौसम",
+    "alertQuick": "अलर्ट",
+    "speakButton": "बोलके पूछीं",
+    "noLocation": "जगह ना मिलल",
+    "pullToRefresh": "ताजा करे खातिर खींचीं"
+  },
+  "prices": {
+    "title": "मंडी भाव",
+    "bestMandi": "सबसे नीक मंडी",
+    "allMandis": "सब मंडी",
+    "setAlert": "अलर्ट सेट करीं",
+    "trendGraph": "30 दिन के ट्रेंड",
+    "distance": "दूरी",
+    "selectCrop": "फसल चुनीं",
+    "selectDistrict": "जिला चुनीं",
+    "perQuintal": "प्रति क्विंटल",
+    "noPrices": "एह फसल के भाव उपलब्ध नइखे"
+  },
+  "weather": {
+    "title": "मौसम जानकारी",
+    "forecast": "5 दिन के अनुमान",
+    "alertBanner": "मौसम चेतावनी",
+    "farmingTip": "खेती के सलाह",
+    "humidity": "नमी",
+    "wind": "हवा",
+    "rain": "बरखा",
+    "noWeather": "मौसम जानकारी उपलब्ध नइखे"
+  },
+  "advisory": {
+    "title": "कृषि सलाह",
+    "greetingMessage": "परनाम! हम किसान साथी हईं। आप हमसे खेती के बारे में कवनो सवाल पूछ सकतानी।",
+    "placeholder": "आपन सवाल इहाँ लिखीं...",
+    "send": "भेजीं",
+    "listen": "सुनीं",
+    "thinking": "सोच रहल बानी...",
+    "quickTopics": {
+      "sowing": "बुआई",
+      "pest": "कीट-रोग",
+      "irrigation": "सिंचाई",
+      "weatherAdvice": "मौसम सलाह"
+    },
+    "voicePrompt": "बोलीं...",
+    "tapToSpeak": "बोले खातिर दबाईं"
+  },
+  "alerts": {
+    "title": "मूल्य अलर्ट",
+    "newAlert": "नया अलर्ट जोड़ीं",
+    "active": "चालू",
+    "inactive": "बंद",
+    "cropLabel": "फसल",
+    "directionAbove": "से ऊपर",
+    "directionBelow": "से नीचे",
+    "save": "सेव करीं",
+    "delete": "हटाईं",
+    "deleteConfirm": "का आप इ अलर्ट हटावे चाहतानी?",
+    "noAlerts": "कवनो अलर्ट नइखे",
+    "addFirst": "पहिला अलर्ट जोड़ीं",
+    "priceLabel": "मूल्य (₹)",
+    "alertSaved": "अलर्ट सेव हो गइल",
+    "alertDeleted": "अलर्ट हटा दिहल गइल"
+  },
+  "profile": {
+    "title": "प्रोफाइल",
+    "myCrops": "हमार फसल",
+    "addCrop": "फसल जोड़ीं",
+    "language": "भाषा",
+    "notifications": "सूचना",
+    "logout": "लॉग आउट",
+    "logoutConfirm": "का आप लॉग आउट करे चाहतानी?",
+    "editProfile": "प्रोफाइल बदलीं",
+    "district": "जिला",
+    "village": "गाँव",
+    "saveCrops": "फसल सेव करीं",
+    "cropsSaved": "फसल सेव हो गइल"
+  },
+  "onboarding": {
+    "step1Title": "आपन जगह",
+    "step2Title": "आपन फसल चुनीं",
+    "step3Title": "भाषा चुनीं",
+    "step4Title": "सूचना",
+    "stateLabel": "राज्य",
+    "districtLabel": "जिला",
+    "villageLabel": "गाँव के नाम",
+    "next": "आगे बढ़ीं",
+    "finish": "शुरू करीं",
+    "notificationDesc": "मंडी भाव आउर मौसम के सूचना पावे खातिर अनुमति दीं",
+    "allowNotification": "सूचना के अनुमति दीं",
+    "skipNotification": "अभी नाहीं",
+    "selectLanguage": "आपन भाषा चुनीं"
+  },
+  "splash": {
+    "tagline": "सही भाव, सही मौसम, सही सलाह",
+    "loading": "लोड हो रहल बा...",
+    "selectLanguage": "भाषा चुनीं"
+  },
+  "common": {
+    "loading": "लोड हो रहल बा...",
+    "error": "कुछ गलत हो गइल",
+    "retry": "दोबारा कोशिश करीं",
+    "save": "सेव करीं",
+    "cancel": "रद्द करीं",
+    "back": "वापस",
+    "rupeeSymbol": "₹",
+    "km": "किमी",
+    "yes": "हाँ",
+    "no": "ना",
+    "ok": "ठीक बा",
+    "done": "हो गइल",
+    "today": "आजु",
+    "tomorrow": "काल्ह"
+  }
+}

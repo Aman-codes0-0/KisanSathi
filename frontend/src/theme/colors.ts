@@ -1,0 +1,16 @@
+export const colors = {
+  primary:        '#2E7D32',
+  primaryLight:   '#4CAF50',
+  primaryDark:    '#1B5E20',
+  secondary:      '#F9A825',
+  secondaryDark:  '#E65100',
+  background:     '#FFF8E7',
+  surface:        '#FFFFFF',
+  error:          '#D32F2F',
+  textPrimary:    '#1A1A1A',
+  textSecondary:  '#616161',
+  textHint:       '#9E9E9E',
+  divider:        '#E0D7C6',
+  aiBubbleBg:     '#E8F5E9',
+  farmerBubbleBg: '#FFFFFF',
+} as const;

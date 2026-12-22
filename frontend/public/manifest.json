@@ -1,0 +1,26 @@
+{
+  "short_name": "किसानसाथी",
+  "name": "किसान साथी — मंडी भाव एवं कृषि सलाह",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#FFF8E7",
+  "theme_color": "#2E7D32",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "hi",
+  "description": "उत्तर प्रदेश के किसानों के लिए निःशुल्क दैनिक मंडी भाव, मौसम चेतावनी और AI कृषि सलाह।"
+}
+
